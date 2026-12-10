@@ -1435,7 +1435,12 @@
         .replace(/'/g, '&#39;');
     }
 
-    const badWords = ['хуй', 'хуя', 'хуе', 'пизд', 'бля', 'ебал', 'ебу', 'еби', 'сука', 'мразь', 'гандон', 'долбоеб', 'залупа', 'мудак', 'пидор', 'пидар', 'говно', 'дерьмо', 'жопа', 'срать', 'говноед'];
+    const badWords = ['хуй', 'хуя', 'хуе', 'хуё', 'пизд', 'бля', 'бляд', 'ебал', 'ебу', 'еби', 'ебан', 'ебат', 'ёб', 'хуе', 'сука', 'мразь', 'гандон', 'долбоеб', 'залупа', 'мудак', 'пидор', 'пидар', 'говно', 'дерьмо', 'жопа', 'срать', 'говноед'];
+
+    function displayName(name) {
+      const censored = censorText(String(name || '').trim());
+      return (censored && censored.trim()) ? censored : 'Аноним';
+    }
 
     function censorText(text) {
       let censored = text;
@@ -1474,20 +1479,20 @@
       }
 
       const censoredText = censorText(rawText);
-      const censoredName = censorText(name) || 'Аноним';
 
       try {
+        const censoredName = displayName(name);
         if (isEditing) {
           await updateDoc(doc(db, "reviews", editingDocId), {
             name: censoredName,
             text: censoredText,
             isEdited: true
           });
-          localStorage.setItem('myReviewEdited', 'true');
           const mine = allReviews.find(r => r.id === editingDocId);
           if (mine) { mine.data.name = censoredName; mine.data.text = censoredText; }
           saveCache();
           renderPage();
+          localStorage.setItem('myReviewEdited', 'true');
           alert("Отзыв успешно обновлен!");
           cancelEdit();
           document.getElementById('reviewFormContainer').style.display = 'none';
@@ -1504,7 +1509,7 @@
           }
 
           const docRef = await addDoc(collection(db, "reviews"), {
-            name: name,
+            name: displayName(name),
             text: censoredText,
             createdAt: serverTimestamp(),
             isEdited: false
@@ -1716,7 +1721,12 @@
         if (currentPage > totalPages) currentPage = totalPages;
         if (currentPage < 1) currentPage = 1;
         const startIdx = (currentPage - 1) * REVIEWS_PER_PAGE;
-        allReviews.slice(startIdx, startIdx + REVIEWS_PER_PAGE).forEach(r => list.appendChild(buildReviewElement(r.data, r.id)));
+        allReviews.slice(startIdx, startIdx + REVIEWS_PER_PAGE).forEach(r => {
+          const d = Object.assign({}, r.data);
+          d.name = displayName(d.name);
+          d.text = censorText(String(d.text || ''));
+          list.appendChild(buildReviewElement(d, r.id));
+        });
         renderPagination(totalPages);
       }
       updateLimitUI();
@@ -2588,23 +2598,23 @@
     closeBtn.addEventListener('click', (e) => { e.stopPropagation(); closeCard(); });
   </script>
 <script>
-  (function() {
-    const slot = document.getElementById('mobileHelp');
-    if (!slot) return;
-    const mq = window.matchMedia('(max-width: 1650px)');
-    const books = Array.from(document.querySelectorAll('.book-side'));
-    const saved = books.map(el => ({ el: el, parent: el.parentNode, next: el.nextSibling }));
-    function arrange() {
-      if (mq.matches) {
-        books.forEach(el => slot.appendChild(el));
-      } else {
-        saved.forEach(s => { if (s.el.parentNode !== s.parent) s.parent.insertBefore(s.el, s.next); });
+    (function() {
+      const slot = document.getElementById('mobileHelp');
+      if (!slot) return;
+      const mq = window.matchMedia('(max-width: 1650px)');
+      const books = Array.from(document.querySelectorAll('.book-side'));
+      const saved = books.map(el => ({ el: el, parent: el.parentNode, next: el.nextSibling }));
+      function arrange() {
+        if (mq.matches) {
+          books.forEach(el => slot.appendChild(el));
+        } else {
+          saved.forEach(s => { if (s.el.parentNode !== s.parent) s.parent.insertBefore(s.el, s.next); });
+        }
       }
-    }
-    arrange();
-    if (mq.addEventListener) mq.addEventListener('change', arrange);
-    else mq.addListener(arrange);
-  })();
-</script>
+      arrange();
+      if (mq.addEventListener) mq.addEventListener('change', arrange);
+      else mq.addListener(arrange);
+    })();
+  </script>
 </body>
 </html>
