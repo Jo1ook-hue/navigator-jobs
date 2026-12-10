@@ -161,7 +161,20 @@
     .book-side.left { left: 2%; }
     .book-side.right { right: 2%; }
 
-    @media (max-width: 1650px) { .book-side { display: none; } }
+    #mobileHelp { display: none; }
+    @media (max-width: 1650px) {
+      .book-side { display: none; }
+      #mobileHelp { display: block; }
+      #mobileHelp .book-side {
+        display: flex;
+        position: static;
+        width: 100%;
+        max-width: 640px;
+        margin: 0 auto 14px;
+        top: auto; left: auto; right: auto;
+      }
+      #mobileHelp .book-panel.is-open { max-height: 900px; }
+    }
 
     .book-handle {
       background: var(--card-bg);
@@ -1205,6 +1218,7 @@
     </div>
   </div> 
 
+  <div id="mobileHelp"></div>
   <div class="ticker-wrap">
     <div class="ticker ticker-right">
       <div class="ticker-item"><span>8</span> профессий</div>
@@ -1460,14 +1474,20 @@
       }
 
       const censoredText = censorText(rawText);
+      const censoredName = censorText(name) || 'Аноним';
 
       try {
         if (isEditing) {
           await updateDoc(doc(db, "reviews", editingDocId), {
+            name: censoredName,
             text: censoredText,
             isEdited: true
           });
           localStorage.setItem('myReviewEdited', 'true');
+          const mine = allReviews.find(r => r.id === editingDocId);
+          if (mine) { mine.data.name = censoredName; mine.data.text = censoredText; }
+          saveCache();
+          renderPage();
           alert("Отзыв успешно обновлен!");
           cancelEdit();
           document.getElementById('reviewFormContainer').style.display = 'none';
@@ -1738,9 +1758,12 @@
     const shareLinkInput = document.getElementById('shareLinkInput');
 
     shareBtn.addEventListener('click', () => {
-      const currentUrl = window.location.href;
-      qrCodeImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(currentUrl)}`;
-      shareLinkInput.value = currentUrl;
+      const SITE_URL = 'https://jo1ook-hue.github.io/navigator-jobs/';
+      qrCodeImg.src = 'qr.png';
+      qrCodeImg.onerror = function() {
+        qrCodeImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(SITE_URL);
+      };
+      shareLinkInput.value = SITE_URL;
       shareModal.classList.add('is-open');
     });
 
@@ -2564,5 +2587,24 @@
 
     closeBtn.addEventListener('click', (e) => { e.stopPropagation(); closeCard(); });
   </script>
+<script>
+  (function() {
+    const slot = document.getElementById('mobileHelp');
+    if (!slot) return;
+    const mq = window.matchMedia('(max-width: 1650px)');
+    const books = Array.from(document.querySelectorAll('.book-side'));
+    const saved = books.map(el => ({ el: el, parent: el.parentNode, next: el.nextSibling }));
+    function arrange() {
+      if (mq.matches) {
+        books.forEach(el => slot.appendChild(el));
+      } else {
+        saved.forEach(s => { if (s.el.parentNode !== s.parent) s.parent.insertBefore(s.el, s.next); });
+      }
+    }
+    arrange();
+    if (mq.addEventListener) mq.addEventListener('change', arrange);
+    else mq.addListener(arrange);
+  })();
+</script>
 </body>
 </html>
